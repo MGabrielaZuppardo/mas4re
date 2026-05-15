@@ -13,7 +13,7 @@ from tenacity import (
 )
 
 from agents.base import BaseAgent
-from domain.enums import RequirementType
+from domain.enums import Lang, RequirementType
 from domain.models import (
     ClassificationOutput,
     ClassifiedRequirement,
@@ -26,7 +26,7 @@ from prompts.v1.classification import build_classification_messages
 logger = logging.getLogger(__name__)
 
 
-class ClassificationAgent(BaseAgent):
+class ClassificationAgent(BaseAgent[Requirement, ClassifiedRequirement]):
     """
     Agente de classificação FR/NFR baseado em LLM.
 
@@ -36,7 +36,7 @@ class ClassificationAgent(BaseAgent):
 
     Features:
     - Dataset-agnóstico via nfr_categories injetável
-    - Suporte a prompts PT/EN
+    - Suporte a prompts PT/EN via Lang enum
     - Retry com backoff exponencial (até 3 tentativas)
     - Execução paralela via ThreadPoolExecutor
     - Saída estruturada validada com Pydantic
@@ -47,16 +47,16 @@ class ClassificationAgent(BaseAgent):
         model: str,
         temperature: float = 0.0,
         nfr_categories: list[tuple[str, str]] | None = None,
-        lang: str = "pt",
+        lang: Lang = Lang.PT,
     ) -> None:
         super().__init__(model=model, temperature=temperature)
         self._llm = build_llm(model, temperature)
         self._nfr_categories = nfr_categories
-        self._lang = lang
+        self._lang: Lang = lang
         logger.info(
             "ClassificationAgent inicializado | model=%s | lang=%s | nfr_categories=%s",
             model,
-            lang,
+            lang.value,
             len(nfr_categories) if nfr_categories else "None",
         )
 
