@@ -100,7 +100,7 @@ class PrioritizedRequirement(ClassifiedRequirement):
     priority: MoSCoWPriority | None = None
     priority_score: float | None = None
     priority_rank: int | None = None
-    justification_priority: str = Field(default="")
+    priority_justification: str = Field(default="")
 
     @classmethod
     def from_classified(
@@ -113,7 +113,7 @@ class PrioritizedRequirement(ClassifiedRequirement):
             priority=output.priority,
             priority_score=output.priority_score,
             priority_rank=output.priority_rank,
-            justification_priority=output.justification,
+            priority_justification=output.justification,
         )
 
 
@@ -138,7 +138,7 @@ class PrioritizedRequirement(ClassifiedRequirement):
             priority=output.priority,
             priority_score=output.priority_score,
             priority_rank=output.priority_rank,
-            justification_priority=output.priority_justification,
+            priority_justification=output.priority_justification,
         )
 
   
