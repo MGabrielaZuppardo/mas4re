@@ -140,6 +140,14 @@ def load_two_call_runs() -> dict[tuple, dict]:
 
 
 def correct_binary(pred: dict) -> int | None:
+    """Retorna None para descartar o par (excluído, não conta como erro nem acerto).
+
+    Exclui fallbacks de parse-failure (confidence == 0.0), conforme a "uniform
+    exclusion policy" do paper (§Results): esses outputs não são predições
+    genuínas do modelo, são o default conservador do parser compartilhado.
+    """
+    if pred.get("confidence") == 0.0:
+        return None
     gt = pred.get("metadata", {}).get("label_type", "").upper()
     rt = pred.get("requirement_type", "").upper()
     if not gt or not rt:
