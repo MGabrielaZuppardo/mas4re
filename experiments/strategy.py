@@ -156,6 +156,7 @@ class AgenticPipelineStrategy(OrchestrationStrategy):
         protocol: CoordinationProtocol = CoordinationProtocol.FIXED,
         max_requests: int = DEFAULT_MAX_REQUESTS,
         must_limit: float = MUST_SHARE_LIMIT,
+        low_confidence_share: float = 0.0,
         prioritizer_warmup_seed: WarmupSeed | None = None,
     ) -> None:
         self._protocol = protocol
@@ -175,7 +176,13 @@ class AgenticPipelineStrategy(OrchestrationStrategy):
             warmup_seed=prioritizer_warmup_seed,
         )
         self._graph = build_protocol_graph(
-            protocol, self._classifier, self._prioritizer, lang, max_requests, must_limit
+            protocol,
+            self._classifier,
+            self._prioritizer,
+            lang,
+            max_requests,
+            must_limit,
+            low_confidence_share,
         )
 
     @property

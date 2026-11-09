@@ -21,17 +21,25 @@ def prioritizer_reconsiders_node(state: PipelineState, agent: AgenticPrioritizer
 
 
 def mediator_node(
-    state: PipelineState, lang: Lang, max_requests: int, must_limit: float = MUST_SHARE_LIMIT
+    state: PipelineState,
+    lang: Lang,
+    max_requests: int,
+    must_limit: float = MUST_SHARE_LIMIT,
+    low_confidence_share: float = 0.0,
 ) -> PipelineState:
     """P3: the mediator reads the finished backlog and sends the requests it justifies."""
-    report = mediate(state.prioritized_requirements, lang, max_requests, must_limit)
+    report = mediate(
+        state.prioritized_requirements, lang, max_requests, must_limit, low_confidence_share
+    )
     state.messages.extend(request_for(finding, lang) for finding in report.findings)
     state.metrics["mediator"] = {
         "conflicts": report.conflicts,
         "must_inflation": report.must_inflation,
+        "low_confidence": report.low_confidence,
         "requests": len(report.findings),
         "capped": report.capped,
         "must_limit": must_limit,
+        "low_confidence_share": low_confidence_share,
         "must_share_before": round(report.must_share, 4),
     }
     return state

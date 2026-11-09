@@ -194,6 +194,46 @@ class TestConfirmatorySpec:
         assert result["is_confirmatory"] is True
         assert result["deviations"] == []
 
+    def test_p3_com_a_fracao_de_baixa_confianca_do_spec_e_confirmatorio(self):
+        declared = confirmatory.load_spec()["mediator"]["low_confidence_share"]
+
+        result = confirmatory.assess(
+            "pipeline_agentic_p3",
+            self.VALUES,
+            None,
+            401,
+            max_steps=SPEC_MAX_STEPS,
+            low_confidence_share=declared,
+        )
+
+        assert result["is_confirmatory"] is True
+
+    def test_p3_sem_a_regra_de_baixa_confianca_ou_com_outra_fracao_e_desvio(self):
+        for share in (None, 0.0, 0.10):
+            result = confirmatory.assess(
+                "pipeline_agentic_p3",
+                self.VALUES,
+                None,
+                401,
+                max_steps=SPEC_MAX_STEPS,
+                low_confidence_share=share,
+            )
+
+            assert not result["is_confirmatory"]
+            assert any(d.startswith("low_confidence_share") for d in result["deviations"])
+
+    def test_a_fracao_de_baixa_confianca_so_vale_para_o_p3(self):
+        result = confirmatory.assess(
+            "pipeline_agentic_p2",
+            self.VALUES,
+            None,
+            401,
+            max_steps=SPEC_MAX_STEPS,
+            low_confidence_share=None,
+        )
+
+        assert result["is_confirmatory"] is True
+
     def test_orcamento_de_passos_diferente_do_spec_e_desvio(self):
         result = confirmatory.assess("pipeline_agentic", self.VALUES, None, 401, max_steps=5)
 

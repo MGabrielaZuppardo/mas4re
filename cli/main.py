@@ -221,8 +221,11 @@ def run(
         seed, temperature, n, tag, max_steps = (
             values[k] for k in ("seed", "temperature", "n", "tag", "max_steps")
         )
+        low_confidence_share = values["low_confidence_share"]
     elif strategy is None:
         raise typer.BadParameter("give --strategy (exploratory) or --arm (the frozen design)")
+    else:
+        low_confidence_share = None
     if strategy not in _STRATEGIES:
         raise typer.BadParameter(f"strategy must be one of {sorted(_STRATEGIES)}")
     _check_delimiter(backlog_delimiter)
@@ -266,6 +269,7 @@ def run(
             lang=lang_enum,
             max_steps=max_steps,
             protocol=AGENTIC_STRATEGY_PROTOCOLS[strategy],
+            low_confidence_share=low_confidence_share or 0.0,
         )
         run_model = f"{model}+{pri_model}"
 
@@ -281,6 +285,7 @@ def run(
         data_lang=data_language.value,
         tag=tag,
         max_steps=max_steps if strategy in AGENTIC_STRATEGY_PROTOCOLS else None,
+        low_confidence_share=low_confidence_share,
     )
     result = ExperimentRunner(
         backlog_delimiter=backlog_delimiter, include_reference=not no_reference_labels

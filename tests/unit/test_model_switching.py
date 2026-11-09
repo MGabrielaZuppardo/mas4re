@@ -176,6 +176,43 @@ class TestArmFromTheSpec:
         with pytest.raises(ValueError, match="arm must be one of"):
             confirmatory.arm_run_values("p1")
 
+    def test_so_o_p3_liga_a_regra_de_baixa_confianca_do_mediador(self):
+        declared = confirmatory.load_spec()["mediator"]["low_confidence_share"]
+
+        assert confirmatory.arm_run_values("p3")["low_confidence_share"] == declared == 0.05
+        for arm in ("p0", "p0-repeat", "p2", "control"):
+            assert confirmatory.arm_run_values(arm)["low_confidence_share"] is None
+
+    def test_cli_do_p3_leva_a_fracao_do_spec_a_estrategia_e_ao_registro_da_execucao(self):
+        with (
+            patch("cli.main.ExperimentRunner") as experiment_runner,
+            patch("cli.main.AgenticPipelineStrategy") as patched_strategy,
+        ):
+            experiment_runner.return_value.execute.return_value = MagicMock(
+                metrics={}, backlog_path="b.csv", failed_path=None, actions_path=None
+            )
+            result = CliRunner().invoke(app, ["run", "--arm", "p3", "--no-preflight"])
+
+        config = experiment_runner.return_value.execute.call_args.args[1]
+        assert result.exit_code == 0, result.output
+        assert patched_strategy.call_args.kwargs["low_confidence_share"] == 0.05
+        assert config.low_confidence_share == 0.05
+
+    def test_cli_do_p2_roda_sem_a_regra_de_baixa_confianca(self):
+        with (
+            patch("cli.main.ExperimentRunner") as experiment_runner,
+            patch("cli.main.AgenticPipelineStrategy") as patched_strategy,
+        ):
+            experiment_runner.return_value.execute.return_value = MagicMock(
+                metrics={}, backlog_path="b.csv", failed_path=None, actions_path=None
+            )
+            result = CliRunner().invoke(app, ["run", "--arm", "p2", "--no-preflight"])
+
+        config = experiment_runner.return_value.execute.call_args.args[1]
+        assert result.exit_code == 0, result.output
+        assert patched_strategy.call_args.kwargs["low_confidence_share"] == 0.0
+        assert config.low_confidence_share is None
+
     def test_trocar_o_modelo_do_spec_troca_o_braco_sem_outra_edicao(self):
         spec = {**confirmatory.load_spec(), "model": "foundry/x+foundry/y"}
 

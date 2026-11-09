@@ -110,6 +110,7 @@ class RunConfig:
     data_lang: str | None = None
     tag: str | None = None
     max_steps: int | None = None
+    low_confidence_share: float | None = None
     exploratory: dict[str, Any] | None = None
 
     @property
@@ -202,6 +203,7 @@ class ExperimentRunner:
             "data_lang": config.data_lang,
             "tag": config.tag,
             "max_steps": config.max_steps,
+            "low_confidence_share": config.low_confidence_share,
             "dataset": config.dataset_path,
             "dataset_n": n_loaded,
             "dataset_md5": _file_md5(Path(config.dataset_path)),
@@ -223,6 +225,7 @@ class ExperimentRunner:
                 n_loaded,
                 tag=config.tag,
                 max_steps=config.max_steps,
+                low_confidence_share=config.low_confidence_share,
                 exploratory_variant=(config.exploratory or {}).get("variant"),
             ),
         }

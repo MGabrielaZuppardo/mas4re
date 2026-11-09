@@ -2,13 +2,16 @@
 to be reconsidered.
 
 It belongs to the environment (like the cross-check), not to the agents. Its only power is to send
-a typed request with the evidence; the prioritizer decides whether to agree or refuse. Two kinds
+a typed request with the evidence; the prioritizer decides whether to agree or refuse. Three kinds
 of finding:
 
 * conflict -- a critical NFR category (security, performance, availability, fault tolerance) with
   a Could/Won't-Have priority (evaluation/cross_agent_check.py);
 * Must inflation -- more than 60% of the backlog as Must (the DSDM guideline), in which case the
-  Musts with the lowest scores are put to the prioritizer.
+  Musts with the lowest scores are put to the prioritizer;
+* low confidence -- the share of the batch the classifier was least sure about (ADR-017). Unlike
+  the two above it does not depend on what the prioritizer decided, so the mediator always has
+  something to ask. Off unless a share is given.
 
 A single round, and at most `max_requests` requests, so the cost and the dialogue stay bounded.
 """
@@ -24,7 +27,12 @@ from domain.enums import Lang, MoSCoWPriority
 from domain.messages import Message, Performative, ReprioritizationRequest
 from domain.models import PrioritizedRequirement
 from evaluation.cross_agent_check import detect_inter_agent_conflict
-from prompts.v2.mediation import conflict_evidence, inflation_evidence, mediator_reason
+from prompts.v2.mediation import (
+    conflict_evidence,
+    inflation_evidence,
+    low_confidence_evidence,
+    mediator_reason,
+)
 
 MEDIATOR = "mediator"
 MUST_SHARE_LIMIT = 0.60
@@ -34,6 +42,7 @@ DEFAULT_MAX_REQUESTS = 25
 class FindingKind(StrEnum):
     CONFLICT = "conflict"
     MUST_INFLATION = "must_inflation"
+    LOW_CONFIDENCE = "low_confidence"
 
 
 @dataclass(frozen=True)
@@ -48,6 +57,7 @@ class MediationReport:
     findings: list[Finding]
     conflicts: int
     must_inflation: int
+    low_confidence: int
     capped: bool
     must_share: float
 
@@ -95,22 +105,44 @@ def find_must_inflation(
     ]
 
 
+def find_low_confidence(
+    items: Sequence[PrioritizedRequirement], lang: Lang, share: float
+) -> list[Finding]:
+    """The `share` of the batch the classifier was least sure about, least sure first. Ties are
+    broken by requirement id, so the choice never looks at a decision or a reference label."""
+    if share <= 0:
+        return []
+    count = math.ceil(round(share * len(items), 9))
+    least_sure = sorted(items, key=lambda item: (item.confidence, item.id))[:count]
+    return [
+        Finding(
+            item.id,
+            FindingKind.LOW_CONFIDENCE,
+            low_confidence_evidence(item.confidence, share, lang),
+        )
+        for item in least_sure
+    ]
+
+
 def mediate(
     items: Sequence[PrioritizedRequirement],
     lang: Lang,
     max_requests: int = DEFAULT_MAX_REQUESTS,
     must_limit: float = MUST_SHARE_LIMIT,
+    low_confidence_share: float = 0.0,
 ) -> MediationReport:
     conflicts = find_conflicts(items, lang)
     inflation = find_must_inflation(items, lang, must_limit)
+    low_confidence = find_low_confidence(items, lang, low_confidence_share)
     first_finding_per_item: dict[str, Finding] = {}
-    for finding in [*conflicts, *inflation]:
+    for finding in [*conflicts, *inflation, *low_confidence]:
         first_finding_per_item.setdefault(finding.requirement_id, finding)
     chosen = list(first_finding_per_item.values())
     return MediationReport(
         findings=chosen[:max_requests],
         conflicts=len(conflicts),
         must_inflation=len(inflation),
+        low_confidence=len(low_confidence),
         capped=len(chosen) > max_requests,
         must_share=must_share(items),
     )

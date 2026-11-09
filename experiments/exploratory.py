@@ -65,6 +65,7 @@ def variant_run_values(
         base["model"] = declared["model"]
     values = arm_run_values(arm, base)
     values["must_limit"] = declared.get("must_limit")
+    values["low_confidence_share"] = None
     values["pin_warmup_from"] = declared.get("pin_warmup_from")
     values["tag"] = variant if arm != "p0-repeat" else f"{variant}-repeat"
     return values

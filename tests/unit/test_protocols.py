@@ -441,9 +441,11 @@ class TestMediatedProtocol:
         assert state.metrics["mediator"] == {
             "conflicts": 0,
             "must_inflation": 1,
+            "low_confidence": 0,
             "requests": 1,
             "capped": False,
             "must_limit": 0.6,
+            "low_confidence_share": 0.0,
             "must_share_before": 1.0,
             "must_share_after": 0.0,
         }
@@ -682,3 +684,138 @@ class TestMediatorLimit:
 
         assert state.metrics["mediator"]["must_limit"] == 0.30
         assert state.metrics["mediator"]["must_inflation"] == 2
+
+
+class TestLowConfidenceRule:
+    """ADR-017: the mediator asks about the share of the batch the classifier was least sure of."""
+
+    @staticmethod
+    def _items(confidences: list[float], category: str | None = None, priority: str = "S"):
+        from domain.enums import Lang, MoSCoWPriority, RequirementType
+        from domain.models import PrioritizedRequirement
+
+        return [
+            PrioritizedRequirement(
+                id=f"r{i:02d}",
+                text=f"Requisito {i}",
+                requirement_type=RequirementType.FUNCTIONAL,
+                nfr_category=category,
+                confidence=confidence,
+                priority=MoSCoWPriority(priority),
+                priority_score=0.75,
+                priority_rank=i + 1,
+            )
+            for i, confidence in enumerate(confidences)
+        ], Lang.PT
+
+    def test_vem_desligada_por_padrao(self):
+        from pipeline.mediation import mediate
+
+        items, lang = self._items([0.8, 0.9, 0.95])
+
+        report = mediate(items, lang)
+
+        assert report.low_confidence == 0 and report.findings == []
+
+    def test_pede_os_itens_de_menor_confianca_do_menos_seguro_ao_mais_seguro(self):
+        from pipeline.mediation import FindingKind, mediate
+
+        items, lang = self._items([0.9] * 18 + [0.85, 0.8])
+
+        report = mediate(items, lang, low_confidence_share=0.10)
+
+        assert [f.requirement_id for f in report.findings] == ["r19", "r18"]
+        assert {f.kind for f in report.findings} == {FindingKind.LOW_CONFIDENCE}
+        assert report.low_confidence == 2
+
+    @pytest.mark.parametrize(
+        ("total", "expected"), [(20, 1), (21, 2), (398, 20), (401, 21), (1, 1)]
+    )
+    def test_k_e_o_teto_de_share_vezes_n_sem_erro_de_ponto_flutuante(self, total, expected):
+        from pipeline.mediation import find_low_confidence
+
+        items, lang = self._items([0.9] * total)
+
+        assert len(find_low_confidence(items, lang, 0.05)) == expected
+
+    def test_empate_de_confianca_se_resolve_pelo_id_do_requisito(self):
+        from pipeline.mediation import mediate
+
+        items, lang = self._items([0.9] * 10)
+
+        report = mediate(items, lang, low_confidence_share=0.30)
+
+        assert [f.requirement_id for f in report.findings] == ["r00", "r01", "r02"]
+
+    def test_um_item_que_e_conflito_e_pouco_confiavel_recebe_um_so_pedido_de_conflito(self):
+        from pipeline.mediation import FindingKind, mediate
+
+        items, lang = self._items([0.7, 0.9, 0.9, 0.9], category="SE", priority="C")
+
+        report = mediate(items, lang, low_confidence_share=0.25)
+
+        by_item = {f.requirement_id: f.kind for f in report.findings}
+        assert by_item["r00"] is FindingKind.CONFLICT
+        assert len(report.findings) == 4 and report.low_confidence == 1
+
+    def test_o_teto_de_pedidos_corta_primeiro_a_regra_de_confianca(self):
+        from domain.enums import MoSCoWPriority
+        from pipeline.mediation import FindingKind, mediate
+
+        items, lang = self._items([0.99, 0.5, 0.9, 0.9])
+        items[0] = items[0].model_copy(
+            update={"nfr_category": "SE", "priority": MoSCoWPriority.COULD_HAVE}
+        )
+
+        report = mediate(items, lang, max_requests=1, low_confidence_share=0.25)
+
+        assert [(f.requirement_id, f.kind) for f in report.findings] == [
+            ("r00", FindingKind.CONFLICT)
+        ]
+        assert report.capped is True
+
+    @pytest.mark.parametrize("lang_name", ["PT", "EN", "ES"])
+    def test_a_evidencia_traz_a_confianca_e_a_fracao_nos_tres_idiomas(self, lang_name):
+        from domain.enums import Lang
+        from pipeline.mediation import mediate
+
+        items, _ = self._items([0.8, 0.9])
+
+        report = mediate(items, Lang[lang_name], low_confidence_share=0.5)
+
+        [finding] = report.findings
+        assert "0.80" in finding.evidence and "50%" in finding.evidence
+
+    def test_o_mediador_registra_a_regra_e_a_fracao_usadas(self):
+        from domain.models import PipelineState
+        from pipeline.nodes.protocol_nodes import mediator_node
+
+        items, lang = self._items([0.8] + [0.9] * 9)
+        state = PipelineState(raw_requirements=[], prioritized_requirements=items)
+
+        mediator_node(state, lang, max_requests=25, low_confidence_share=0.10)
+
+        assert state.metrics["mediator"]["low_confidence"] == 1
+        assert state.metrics["mediator"]["low_confidence_share"] == 0.10
+        assert state.metrics["mediator"]["requests"] == 1
+
+    def test_pela_estrategia_o_p3_passa_a_ter_pedido_mesmo_sem_conflito_nem_must_inflado(self):
+        strategy, *_ = _strategy(
+            MEDIATED,
+            [_classify("F", None)],
+            [_prioritize("S"), _prioritizer_refuses()],
+            low_confidence_share=0.05,
+        )
+
+        state = strategy.execute(_requirements())
+
+        assert _conversation(state) == [
+            ("classifier", "inform"),
+            (MEDIATOR, "request"),
+            ("prioritizer", "refuse"),
+        ]
+        [request] = inbox_of(state.messages, "prioritizer", Performative.REQUEST)
+        assert isinstance(request.content, ReprioritizationRequest)
+        assert "0.60" in request.content.evidence
+        assert state.metrics["mediator"]["conflicts"] == 0
+        assert state.metrics["mediator"]["must_inflation"] == 0

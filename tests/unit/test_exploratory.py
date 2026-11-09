@@ -24,7 +24,8 @@ from experiments.strategy import OrchestrationStrategy
 
 # The confirmatory design is frozen: if this hash changes, an edit slipped into confirmatory.yml
 # and every confirmatory run stops being recognised. Change it only on purpose (see ADR-014).
-CONFIRMATORY_SPEC_SHA256 = "62db866413b128d58a2abce268870a7d4d2f680d50490f3345ed101a21824e2e"
+# Version 2 (ADR-017) replaced the version 1 hash 62db8664..., which the pilot runs carry.
+CONFIRMATORY_SPEC_SHA256 = "9cd15325b502293d6fde80fd4c15e89635f66217a057c5e67d6f3cb50cea43dc"
 
 
 class TestConfirmatoryDesignIsFrozen:
@@ -49,6 +50,10 @@ class TestVariantValues:
 
         assert values["must_limit"] == 0.40
         assert values["strategy"] == "pipeline_agentic_p3"
+
+    @pytest.mark.parametrize("variant", ["x1-pinned-qwen", "x2-mediator-active"])
+    def test_as_variantes_rodam_sem_a_regra_de_baixa_confianca_do_confirmatorio_v2(self, variant):
+        assert variant_run_values(variant, "p3")["low_confidence_share"] is None
 
     def test_x3_troca_o_modelo_e_a_repeticao_ganha_o_sufixo(self):
         values = variant_run_values("x3-gpt41mini", "p0-repeat")

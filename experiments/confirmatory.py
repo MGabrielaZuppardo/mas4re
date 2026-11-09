@@ -45,6 +45,7 @@ def arm_run_values(arm: str, spec: dict[str, Any] | None = None) -> dict[str, An
         level = noise["protocol"] if arm == "p0-repeat" else arm.upper()
         strategy = spec["protocols"][level]
     classifier, _, prioritizer = spec["model"].partition("+")
+    low_confidence_share = spec["mediator"]["low_confidence_share"] if arm == "p3" else None
     return {
         "strategy": strategy,
         "model": classifier,
@@ -55,6 +56,7 @@ def arm_run_values(arm: str, spec: dict[str, Any] | None = None) -> dict[str, An
         "seed": spec["seed"],
         "temperature": spec["temperature"],
         "max_steps": spec["max_steps"],
+        "low_confidence_share": low_confidence_share,
         "n": spec["n_samples"],
         "tag": noise["tag"] if arm == "p0-repeat" else None,
     }
@@ -68,6 +70,7 @@ def assess(
     spec: dict[str, Any] | None = None,
     tag: str | None = None,
     max_steps: int | None = None,
+    low_confidence_share: float | None = None,
     exploratory_variant: str | None = None,
 ) -> dict[str, Any]:
     """Whether a run is part of the confirmatory design, and every way it deviates from it."""
@@ -84,6 +87,12 @@ def assess(
         deviations.append(f"strategy: {strategy_name!r} not in {sorted(allowed)}")
     if strategy_name in spec["protocols"].values() and max_steps != spec["max_steps"]:
         deviations.append(f"max_steps: {max_steps!r} != {spec['max_steps']!r}")
+    if strategy_name == spec["protocols"]["P3"]:
+        expected_share = spec["mediator"]["low_confidence_share"]
+        if low_confidence_share != expected_share:
+            deviations.append(
+                f"low_confidence_share: {low_confidence_share!r} != {expected_share!r}"
+            )
     noise_tag = spec["noise_floor"]["tag"]
     if tag is not None and tag != noise_tag:
         deviations.append(f"tag: {tag!r} is not the noise-floor label {noise_tag!r}")

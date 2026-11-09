@@ -51,6 +51,7 @@ def build_protocol_graph(
     lang: Lang = Lang.PT,
     max_requests: int = DEFAULT_MAX_REQUESTS,
     must_limit: float = MUST_SHARE_LIMIT,
+    low_confidence_share: float = 0.0,
 ) -> CompiledStateGraph:
     if protocol is CoordinationProtocol.FIXED:
         return build_pipeline_graph(classifier, prioritizer)
@@ -78,7 +79,13 @@ def build_protocol_graph(
 
     graph.add_node(
         "mediator",
-        partial(mediator_node, lang=lang, max_requests=max_requests, must_limit=must_limit),
+        partial(
+            mediator_node,
+            lang=lang,
+            max_requests=max_requests,
+            must_limit=must_limit,
+            low_confidence_share=low_confidence_share,
+        ),
     )
     graph.add_node("prioritizer_answers", partial(prioritizer_answers_node, agent=prioritizer))
     return _chain(

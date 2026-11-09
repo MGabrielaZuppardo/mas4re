@@ -1,6 +1,7 @@
 # Confirmatory design, frozen before any confirmatory run (ADR-014).
 # A run is confirmatory only if every field below holds; the sha256 of this file goes in its manifest.
-version: 1
+# Version 2 (ADR-017): adds the mediator's low-confidence rule. Version 1 runs were a pilot.
+version: 2
 factor: coordination_protocol
 dataset_name: priorespa
 data_lang: es
@@ -21,6 +22,8 @@ protocols:
   P0: pipeline_agentic
   P2: pipeline_agentic_p2
   P3: pipeline_agentic_p3
+mediator:                # P3 only (ADR-017); P0 and P2 have no mediator
+  low_confidence_share: 0.05   # the mediator asks about this share of the batch, least sure first
 control: pipeline        # external architectural control, never a level of the factor
 contrasts:
   - [P2, P0]

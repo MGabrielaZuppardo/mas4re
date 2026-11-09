@@ -22,6 +22,14 @@ _REASON = {
         Lang.ES: "Hay demasiados Must en el backlog; revisa si este requisito es realmente "
         "indispensable.",
     },
+    "low_confidence": {
+        Lang.PT: "O classificador teve pouca confiança na classificação deste requisito; "
+        "reveja se a prioridade ainda se sustenta.",
+        Lang.EN: "The classifier had low confidence in this requirement's classification; "
+        "check whether the priority still holds.",
+        Lang.ES: "El clasificador tuvo poca confianza en la clasificación de este requisito; "
+        "revisa si la prioridad se sostiene.",
+    },
 }
 
 _CONFLICT_EVIDENCE = {
@@ -43,6 +51,16 @@ _INFLATION_EVIDENCE = {
 }
 
 
+_LOW_CONFIDENCE_EVIDENCE = {
+    Lang.PT: "O classificador reportou confiança {confidence:.2f} para este requisito, entre os "
+    "{share:.0%} de menor confiança do lote.",
+    Lang.EN: "The classifier reported confidence {confidence:.2f} for this requirement, among the "
+    "{share:.0%} of the batch with the lowest confidence.",
+    Lang.ES: "El clasificador reportó confianza {confidence:.2f} para este requisito, entre el "
+    "{share:.0%} del lote con menor confianza.",
+}
+
+
 def mediator_reason(kind: str, lang: Lang) -> str:
     return localized(_REASON[kind], lang)
 
@@ -53,3 +71,7 @@ def conflict_evidence(category: str, priority: str, lang: Lang) -> str:
 
 def inflation_evidence(share: float, limit: float, score: float, lang: Lang) -> str:
     return localized(_INFLATION_EVIDENCE, lang).format(share=share, limit=limit, score=score)
+
+
+def low_confidence_evidence(confidence: float, share: float, lang: Lang) -> str:
+    return localized(_LOW_CONFIDENCE_EVIDENCE, lang).format(confidence=confidence, share=share)
