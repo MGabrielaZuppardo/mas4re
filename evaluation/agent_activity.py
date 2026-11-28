@@ -82,11 +82,20 @@ def cost_per_requirement(episodes: Sequence[AgentEpisode]) -> dict[str, dict[str
     cost: dict[str, dict[str, float]] = {}
     for episode in episodes:
         entry = cost.setdefault(
-            episode.requirement_id, {"llm_calls": 0.0, "tokens": 0.0, "latency_ms": 0.0}
+            episode.requirement_id,
+            {
+                "llm_calls": 0.0,
+                "tokens": 0.0,
+                "latency_ms": 0.0,
+                "attempts": 0.0,
+                "retry_overhead_ms": 0.0,
+            },
         )
         entry["llm_calls"] += episode.llm_calls
         entry["tokens"] += episode.input_tokens + episode.output_tokens
         entry["latency_ms"] += sum(a.latency_ms for a in episode.actions)
+        entry["attempts"] += episode.model_attempts
+        entry["retry_overhead_ms"] += episode.retry_overhead_ms
     return cost
 
 
@@ -98,12 +107,21 @@ def cost_by_phase(episodes: Sequence[AgentEpisode]) -> dict[str, dict[str, float
     for episode in episodes:
         entry = phases.setdefault(
             episode.phase.value,
-            {"episodes": 0.0, "llm_calls": 0.0, "tokens": 0.0, "latency_ms": 0.0},
+            {
+                "episodes": 0.0,
+                "llm_calls": 0.0,
+                "tokens": 0.0,
+                "latency_ms": 0.0,
+                "attempts": 0.0,
+                "retry_overhead_ms": 0.0,
+            },
         )
         entry["episodes"] += 1
         entry["llm_calls"] += episode.llm_calls
         entry["tokens"] += episode.input_tokens + episode.output_tokens
         entry["latency_ms"] += sum(a.latency_ms for a in episode.actions)
+        entry["attempts"] += episode.model_attempts
+        entry["retry_overhead_ms"] += episode.retry_overhead_ms
     total = sum(p["tokens"] for p in phases.values())
     work = phases.get(EpisodePhase.WORK.value, {}).get("tokens", 0.0)
     phases["coordination_token_share"] = {

@@ -163,7 +163,13 @@ def _episode(requirement_id, steps, latency=10.0, actions_available=("submit_x",
 class TestCostAndReliability:
     def test_custo_soma_os_episodios_do_mesmo_requisito(self):
         cost = cost_per_requirement([_episode("a", 2), _episode("a", 1), _episode("b", 1)])
-        assert cost["a"] == {"llm_calls": 3.0, "tokens": 330.0, "latency_ms": 30.0}
+        assert cost["a"] == {
+            "llm_calls": 3.0,
+            "tokens": 330.0,
+            "latency_ms": 30.0,
+            "attempts": 3.0,
+            "retry_overhead_ms": 0.0,
+        }
         assert cost["b"]["llm_calls"] == 1.0
 
     def test_resumo_traz_termino_falhas_por_100_chamadas_e_acoes_oferecidas(self):
@@ -615,6 +621,20 @@ class TestDecisionsAndInteractionEffect:
 
         assert phases["work"]["tokens"] == 110 and phases["reply"]["tokens"] == 110
         assert phases["coordination_token_share"]["value"] == 0.5
+
+    def test_custo_separa_tentativas_e_espera_de_retry_da_latencia(self):
+        from evaluation.agent_activity import cost_by_phase, cost_per_requirement
+
+        episode = _episode("a", 2)
+        episode.actions[0].attempts = 3
+        episode.actions[0].retry_overhead_ms = 500.0
+
+        per_requirement = cost_per_requirement([episode])["a"]
+        phases = cost_by_phase([episode])
+
+        assert per_requirement["latency_ms"] == 20.0
+        assert per_requirement["attempts"] == 4 and per_requirement["retry_overhead_ms"] == 500.0
+        assert phases["work"]["attempts"] == 4 and phases["work"]["retry_overhead_ms"] == 500.0
 
     def test_p_valor_compara_melhoras_e_pioras(self):
         from experiments.analyze_protocols import _agreement_changes

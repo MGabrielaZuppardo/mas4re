@@ -45,8 +45,11 @@ class Belief(BaseModel):
 
 
 class ActionRecord(BaseModel):
-    """One action the model emitted. Tokens and latency belong to the model call that produced
-    it, and are attached to the first action of that call only."""
+    """One action the model emitted. Tokens, latency and retry cost belong to the model call that
+    produced it, and are attached to the first action of that call only.
+
+    `latency_ms` is the time of the successful model call alone. The failed attempts and the
+    waits between them are `retry_overhead_ms`, and `attempts` counts all tries."""
 
     step: int = Field(ge=1)
     kind: ActionKind
@@ -57,6 +60,8 @@ class ActionRecord(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: float = 0.0
+    attempts: int = Field(default=1, ge=1)
+    retry_overhead_ms: float = 0.0
 
 
 class AgentEpisode(BaseModel):
@@ -82,6 +87,17 @@ class AgentEpisode(BaseModel):
     @property
     def output_tokens(self) -> int:
         return sum(a.output_tokens for a in self.actions)
+
+    @property
+    def model_attempts(self) -> int:
+        first_of_each_call: dict[int, int] = {}
+        for action in self.actions:
+            first_of_each_call.setdefault(action.step, action.attempts)
+        return sum(first_of_each_call.values())
+
+    @property
+    def retry_overhead_ms(self) -> float:
+        return sum(a.retry_overhead_ms for a in self.actions)
 
     @property
     def action_sequence(self) -> tuple[str, ...]:
