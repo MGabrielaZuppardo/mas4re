@@ -23,6 +23,7 @@ from domain.models import (
 from evaluation.failure_detectors import DetectionContext
 from llm.factory import build_llm
 from llm.json_parser import coerce_str, extract_first_json
+from prompts.localization import localized
 from prompts.v1.classification import (
     build_classification_critique_messages,
     build_classification_messages,
@@ -35,6 +36,12 @@ _CONFIDENCE_THRESHOLD = 0.70
 
 _FEW_SHOT_HEADER_PT = "Exemplos já classificados neste lote (referência de estilo/consistência):\n"
 _FEW_SHOT_HEADER_EN = "Examples already classified in this batch (style/consistency reference):\n"
+_FEW_SHOT_HEADER_ES = "Ejemplos ya clasificados en este lote (referencia de estilo/consistencia):\n"
+_FEW_SHOT_HEADER = {
+    Lang.PT: _FEW_SHOT_HEADER_PT,
+    Lang.EN: _FEW_SHOT_HEADER_EN,
+    Lang.ES: _FEW_SHOT_HEADER_ES,
+}
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +132,7 @@ class ClassificationAgent(BaseAgent[Requirement, ClassifiedRequirement]):
         similar: list[MemoryItem] = self._memory.retrieve_similar(requirement_text)
         if not similar:
             return ""
-        header = _FEW_SHOT_HEADER_PT if self._lang is Lang.PT else _FEW_SHOT_HEADER_EN
+        header = localized(_FEW_SHOT_HEADER, self._lang)
         lines = [header]
         lines.extend(
             f'- "{item.text}" -> {item.output_summary} ({item.justification})\n' for item in similar
@@ -188,17 +195,21 @@ class ClassificationAgent(BaseAgent[Requirement, ClassifiedRequirement]):
         )
 
         # ReAct (Yao et al., 2023): the model decides whether to call the
-        # taxonomy tool; bounded to at most one call -- the follow-up
+        # taxonomy tool; bounded to one round of calls (every call in it is answered,
+        # as providers reject an unanswered tool_call_id) -- the follow-up
         # generation uses the unbound _llm, not _llm_with_tools, so it must
         # produce a final answer instead of requesting another tool call.
         response = self._llm_with_tools.invoke(messages)
         if response.tool_calls:
-            call = response.tool_calls[0]
-            tool_result = self._tool.invoke(call["args"])
             followup: list[dict[str, str] | BaseMessage] = [
                 *messages,
                 response,
-                ToolMessage(content=str(tool_result), tool_call_id=call["id"]),
+                *(
+                    ToolMessage(
+                        content=str(self._tool.invoke(call["args"])), tool_call_id=call["id"]
+                    )
+                    for call in response.tool_calls
+                ),
             ]
             response = self._llm.invoke(followup)
 

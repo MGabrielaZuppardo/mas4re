@@ -18,12 +18,14 @@ dependencies = [
     "langgraph>=0.2.0",
     "tenacity>=8.0.0",
     "pandas>=2.0.0",
+    "pyyaml>=6.0",
     "scikit-learn>=1.3.0",
     "scipy>=1.11.0",
     "numpy>=1.26.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.6.0",
     "python-dotenv>=1.0.0",
+    "click>=8.1.0",
     "typer>=0.12.0",
     "rich>=13.0.0",
     "tqdm>=4.66.0",
@@ -76,6 +78,7 @@ python_functions = ["test_*"]
 log_cli = true
 log_cli_level = "INFO"
 pythonpath = ["."]
+filterwarnings = ["ignore:The default value of `allowed_objects`"]
 
 [tool.ruff]
 line-length = 100

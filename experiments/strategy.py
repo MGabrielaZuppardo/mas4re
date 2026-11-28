@@ -3,15 +3,22 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
+from agents.agentic.classifier import AgenticClassifier
+from agents.agentic.prioritizer import AgenticPrioritizer
+from agents.agentic.runtime import DEFAULT_MAX_STEPS
 from agents.baseline import BaselineAgent
 from agents.classifier import ClassificationAgent
+from agents.memory import WarmupSeed
 from agents.prioritizer import PrioritizationAgent
 from agents.two_call_baseline import TwoCallBaselineAgent
 from config.settings import settings
-from domain.enums import Lang
+from domain.enums import CoordinationProtocol, Lang
 from domain.models import PipelineState, Requirement
 from pipeline.graph import build_mediated_pipeline_graph, build_pipeline_graph
 from pipeline.graph_streaming import build_streaming_pipeline_graph
+from pipeline.mediation import DEFAULT_MAX_REQUESTS, MUST_SHARE_LIMIT
+from pipeline.protocol_spec import PROTOCOL_SPECS
+from pipeline.protocols import build_protocol_graph
 
 if TYPE_CHECKING:
     from evaluation.trace_writer import TraceWriter
@@ -119,6 +126,82 @@ class PipelineStrategy(OrchestrationStrategy):
         return _coerce_state(self._graph.invoke(state))
 
 
+_AGENTIC_NAMES: dict[CoordinationProtocol, str] = {
+    CoordinationProtocol.FIXED: "pipeline_agentic",
+    CoordinationProtocol.PEERS: "pipeline_agentic_p2",
+    CoordinationProtocol.MEDIATED: "pipeline_agentic_p3",
+}
+AGENTIC_STRATEGY_PROTOCOLS: dict[str, CoordinationProtocol] = {
+    name: protocol for protocol, name in _AGENTIC_NAMES.items()
+}
+
+
+class AgenticPipelineStrategy(OrchestrationStrategy):
+    """Autonomous agents under one coordination protocol.
+
+    Inside their turn each agent decides its own tools and when it is done, and the prioritizer
+    learns about the classification only through the classifier's message. The protocol decides
+    what else the agents may do (see pipeline/protocols.py): P0 nothing (condition A), P2 ask each
+    other, P3 answer a mediator. The agents are the same under all three.
+    """
+
+    def __init__(
+        self,
+        classifier_model: str,
+        prioritizer_model: str,
+        temperature: float = 0.0,
+        nfr_categories: list[tuple[str, str]] | None = None,
+        lang: Lang = Lang.PT,
+        max_steps: int = DEFAULT_MAX_STEPS,
+        protocol: CoordinationProtocol = CoordinationProtocol.FIXED,
+        max_requests: int = DEFAULT_MAX_REQUESTS,
+        must_limit: float = MUST_SHARE_LIMIT,
+        low_confidence_share: float = 0.0,
+        prioritizer_warmup_seed: WarmupSeed | None = None,
+    ) -> None:
+        self._protocol = protocol
+        self._classifier = AgenticClassifier(
+            model=classifier_model,
+            temperature=temperature,
+            nfr_categories=nfr_categories,
+            lang=lang,
+            max_steps=max_steps,
+        )
+        self._prioritizer = AgenticPrioritizer(
+            model=prioritizer_model,
+            temperature=temperature,
+            lang=lang,
+            max_steps=max_steps,
+            protocol=protocol,
+            warmup_seed=prioritizer_warmup_seed,
+        )
+        self._graph = build_protocol_graph(
+            protocol,
+            self._classifier,
+            self._prioritizer,
+            lang,
+            max_requests,
+            must_limit,
+            low_confidence_share,
+        )
+
+    @property
+    def name(self) -> str:
+        return _AGENTIC_NAMES[self._protocol]
+
+    def execute(
+        self,
+        requirements: list[Requirement],
+        trace_writer: TraceWriter | None = None,
+    ) -> PipelineState:
+        self._classifier._trace = trace_writer
+        self._prioritizer._trace = trace_writer
+        state = PipelineState(raw_requirements=requirements)
+        state.metrics["protocol"] = self._protocol.value
+        state.metrics["architecture"] = PROTOCOL_SPECS[self._protocol].describe()
+        return _coerce_state(self._graph.invoke(state))
+
+
 class MediatedPipelineStrategy(OrchestrationStrategy):
     """Condition B: multi-agent pipeline with mediated coordination.
 
@@ -175,8 +258,8 @@ class PipelineStreamingStrategy(OrchestrationStrategy):
     langgraph.types.Send, see pipeline/graph_streaming.py) so it can be
     prioritized as soon as its own classification finishes, instead of
     waiting for the whole batch to classify first. Opt-in and separate from
-    PipelineStrategy on purpose: it isn't wired into scripts/run_grid.py or
-    any existing grid condition, so no existing run is affected by this
+    PipelineStrategy on purpose: it isn't wired into any existing
+    experiment condition, so no existing run is affected by this
     strategy's introduction.
     """
 

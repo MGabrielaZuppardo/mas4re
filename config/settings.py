@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     foundry_api_key: str = Field(default="")
     foundry_endpoint: str = Field(default="")
 
+    deepseek_api_key: str = Field(default="")
+    deepseek_base_url: str = Field(default="https://api.deepseek.com")
+
     ollama_base_url: str = Field(default="http://localhost:11434")
     ollama_classifier_model: str = Field(default="qwen2.5:7b")
     ollama_prioritizer_model: str = Field(default="llama3.1:8b")
@@ -47,8 +50,10 @@ class Settings(BaseSettings):
     retry_wait_max: float = Field(default=30.0)
 
     promise_dataset_path: str = Field(default="datasets/data/promise_nfr/promise_nfr_pt.csv")
+    priorespa_dataset_path: str = Field(default="datasets/data/priorespa/PrioReSpa.csv")
+    priorespa_pt_dataset_path: str = Field(default="datasets/data/priorespa/PrioReSpa_pt.csv")
 
-    @field_validator("promise_dataset_path")
+    @field_validator("promise_dataset_path", "priorespa_dataset_path", "priorespa_pt_dataset_path")
     @classmethod
     def _anchor_to_project_root(cls, value: str) -> str:
         path = Path(value)

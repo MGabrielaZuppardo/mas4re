@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from domain.enums import MoSCoWPriority, RequirementType
 from domain.failures import FailureRecord
+from domain.messages import Message
 
 
 class Requirement(BaseModel):
@@ -26,6 +27,16 @@ class Requirement(BaseModel):
         if not v.strip():
             raise ValueError("O texto do requisito não pode estar vazio.")
         return v.strip()
+
+    @property
+    def reference_priority(self) -> MoSCoWPriority | None:
+        """The dataset's MoSCoW reference label, if it has one (also when read back from JSON)."""
+        value = self.metadata.get("ground_truth_priority")
+        if isinstance(value, MoSCoWPriority):
+            return value
+        if isinstance(value, str) and value in {p.value for p in MoSCoWPriority}:
+            return MoSCoWPriority(value)
+        return None
 
 
 class ClassificationOutput(BaseModel):
@@ -137,6 +148,7 @@ class PipelineState(BaseModel):
     raw_requirements: list[Requirement] = Field(default_factory=list)
     classified_requirements: list[ClassifiedRequirement] = Field(default_factory=list)
     prioritized_requirements: list[PrioritizedRequirement] = Field(default_factory=list)
+    messages: list[Message] = Field(default_factory=list)
 
     errors: list[str] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)
