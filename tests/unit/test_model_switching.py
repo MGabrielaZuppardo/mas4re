@@ -183,7 +183,9 @@ class TestArmFromTheSpec:
         for arm in ("p0", "p0-repeat", "p2", "control"):
             assert confirmatory.arm_run_values(arm)["low_confidence_share"] is None
 
-    def test_cli_do_p3_leva_a_fracao_do_spec_a_estrategia_e_ao_registro_da_execucao(self):
+    def test_cli_do_p3_leva_a_fracao_do_spec_a_estrategia_e_ao_registro_da_execucao(
+        self, priorespa_csv
+    ):
         with (
             patch("cli.main.ExperimentRunner") as experiment_runner,
             patch("cli.main.AgenticPipelineStrategy") as patched_strategy,
@@ -198,7 +200,7 @@ class TestArmFromTheSpec:
         assert patched_strategy.call_args.kwargs["low_confidence_share"] == 0.05
         assert config.low_confidence_share == 0.05
 
-    def test_cli_do_p2_roda_sem_a_regra_de_baixa_confianca(self):
+    def test_cli_do_p2_roda_sem_a_regra_de_baixa_confianca(self, priorespa_csv):
         with (
             patch("cli.main.ExperimentRunner") as experiment_runner,
             patch("cli.main.AgenticPipelineStrategy") as patched_strategy,
@@ -220,7 +222,7 @@ class TestArmFromTheSpec:
 
         assert (values["model"], values["pri_model"]) == ("foundry/x", "foundry/y")
 
-    def test_cli_com_arm_executa_o_braco_exatamente_como_congelado(self):
+    def test_cli_com_arm_executa_o_braco_exatamente_como_congelado(self, priorespa_csv):
         with (
             patch("cli.main.ExperimentRunner") as experiment_runner,
             patch("cli.main.AgenticPipelineStrategy") as patched_strategy,

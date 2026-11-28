@@ -368,10 +368,13 @@ class TestBacklogArtifacts:
         assert backlog[0]["requirement_type"] == "F"
 
 
+_FROZEN_INSTANT = datetime(2026, 10, 18, 15, 30, 12, tzinfo=timezone(timedelta(hours=-3)))
+
+
 class _FrozenClock(datetime):
     @classmethod
     def now(cls, tz=None):
-        return datetime(2026, 10, 18, 15, 30, 12, tzinfo=timezone(timedelta(hours=-3)))
+        return _FROZEN_INSTANT
 
 
 def _dated_config(**overrides) -> RunConfig:
@@ -389,7 +392,7 @@ def test_run_id_e_trace_trazem_a_data_de_inicio_legivel(tmp_path: Path, fake_req
         runner = ExperimentRunner(out_dir=str(tmp_path), trace_dir=str(tmp_path / "traces"))
         result = runner.execute(FakeStrategy(), _dated_config())
 
-    assert result.run_id.endswith("_20261018-153012")
+    assert result.run_id.endswith(f"_{_FROZEN_INSTANT.astimezone():%Y%m%d-%H%M%S}")
     assert re.search(r"_n5_\d{8}-\d{6}$", result.run_id)
     assert (tmp_path / "traces" / f"{result.run_id}.jsonl").exists()
 
@@ -403,8 +406,10 @@ def test_manifest_e_results_guardam_inicio_e_fim_com_fuso(
 
     manifest = result.manifest
     results = json.loads((tmp_path / result.run_id / "results.json").read_text(encoding="utf-8"))
-    assert manifest["started_at"] == "2026-10-18T15:30:12-03:00"
-    assert manifest["finished_at"] == "2026-10-18T15:30:12-03:00"
+    local_iso = _FROZEN_INSTANT.astimezone().isoformat(timespec="seconds")
+    assert manifest["started_at"] == local_iso
+    assert manifest["finished_at"] == local_iso
+    assert datetime.fromisoformat(manifest["started_at"]) == _FROZEN_INSTANT
     assert results["executed_at"] == manifest["started_at"]
     assert results["finished_at"] == manifest["finished_at"]
     assert "timestamp_utc" in manifest

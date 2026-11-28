@@ -51,7 +51,7 @@ def _row(issue_id: int, text: str, label: str = "F", moscow: int = 3, **extra) -
 
 
 @pytest.fixture(scope="module")
-def requirements():
+def requirements(priorespa_csv):
     return PrioReSpaAdapter(settings.priorespa_dataset_path).load()
 
 
@@ -98,7 +98,7 @@ class TestRealDataset:
 
 
 class TestSampling:
-    def test_mesma_semente_mesma_amostra_e_ordem(self):
+    def test_mesma_semente_mesma_amostra_e_ordem(self, priorespa_csv):
         adapter = PrioReSpaAdapter(settings.priorespa_dataset_path)
 
         first = [r.id for r in adapter.load_sample(20, seed=42)]
@@ -107,7 +107,7 @@ class TestSampling:
 
         assert first == again and first != other and len(set(first)) == 20
 
-    def test_n_maior_que_o_dataset_devolve_tudo(self):
+    def test_n_maior_que_o_dataset_devolve_tudo(self, priorespa_csv):
         adapter = PrioReSpaAdapter(settings.priorespa_dataset_path)
 
         assert len(adapter.load_sample(10_000, seed=1)) == 401

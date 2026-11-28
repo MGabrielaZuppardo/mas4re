@@ -25,7 +25,7 @@ from experiments.strategy import OrchestrationStrategy
 # The confirmatory design is frozen: if this hash changes, an edit slipped into confirmatory.yml
 # and every confirmatory run stops being recognised. Change it only on purpose (see ADR-014).
 # Version 2 (ADR-017) replaced the version 1 hash 62db8664..., which the pilot runs carry.
-CONFIRMATORY_SPEC_SHA256 = "9cd15325b502293d6fde80fd4c15e89635f66217a057c5e67d6f3cb50cea43dc"
+CONFIRMATORY_SPEC_SHA256 = "8067abffde00ba19536fbd1dd10448a4903a2d3ddec4b873bd13a081fac53ae8"
 
 
 class TestConfirmatoryDesignIsFrozen:

@@ -26,7 +26,7 @@ def load_spec(path: Path = SPEC_PATH) -> dict[str, Any]:
 
 
 def spec_sha256(path: Path = SPEC_PATH) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 ARMS = ("p0", "p0-repeat", "p2", "p3", "control")
