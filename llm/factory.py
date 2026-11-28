@@ -41,7 +41,12 @@ def _ollama(name: str, temperature: float) -> BaseChatModel:
     from langchain_ollama import ChatOllama
 
     logger.info("LLM → Ollama local | model=%s", name)
-    return ChatOllama(model=name, base_url=settings.ollama_base_url, temperature=temperature)
+    return ChatOllama(
+        model=name,
+        base_url=settings.ollama_base_url,
+        temperature=temperature,
+        client_kwargs={"timeout": settings.llm_timeout_seconds},
+    )
 
 
 @provider("azure")
@@ -55,6 +60,7 @@ def _azure_openai(deployment: str, temperature: float) -> BaseChatModel:
         api_key=settings.azure_openai_api_key,
         api_version=settings.azure_openai_api_version,
         temperature=temperature,
+        timeout=settings.llm_timeout_seconds,
     )
 
 
@@ -69,6 +75,7 @@ def _foundry(deployment: str, temperature: float) -> BaseChatModel:
         api_key=settings.foundry_api_key,
         api_version="2025-01-01-preview",
         temperature=temperature,
+        timeout=settings.llm_timeout_seconds,
     )
 
 
@@ -82,6 +89,7 @@ def _deepseek(name: str, temperature: float) -> BaseChatModel:
         base_url=settings.deepseek_base_url,
         api_key=settings.deepseek_api_key,
         temperature=temperature,
+        timeout=settings.llm_timeout_seconds,
     )
 
 
@@ -90,7 +98,12 @@ def _anthropic(name: str, temperature: float) -> BaseChatModel:
     from langchain_anthropic import ChatAnthropic
 
     logger.info("LLM → Anthropic | model=%s", name)
-    return ChatAnthropic(model=name, temperature=temperature, api_key=settings.anthropic_api_key)
+    return ChatAnthropic(
+        model=name,
+        temperature=temperature,
+        api_key=settings.anthropic_api_key,
+        timeout=settings.llm_timeout_seconds,
+    )
 
 
 @provider("groq")
@@ -98,7 +111,12 @@ def _groq(name: str, temperature: float) -> BaseChatModel:
     from langchain_groq import ChatGroq
 
     logger.info("LLM → Groq | model=%s", name)
-    return ChatGroq(model_name=name, temperature=temperature, api_key=settings.groq_api_key)
+    return ChatGroq(
+        model_name=name,
+        temperature=temperature,
+        api_key=settings.groq_api_key,
+        timeout=settings.llm_timeout_seconds,
+    )
 
 
 def _resolve(model: str) -> tuple[Builder, str] | None:

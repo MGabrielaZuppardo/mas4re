@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     retry_wait_multiplier: float = Field(default=2.0)
     retry_wait_min: float = Field(default=2.0)
     retry_wait_max: float = Field(default=30.0)
+    llm_timeout_seconds: float = Field(default=300.0)
 
     promise_dataset_path: str = Field(default="datasets/data/promise_nfr/promise_nfr_pt.csv")
     priorespa_dataset_path: str = Field(default="datasets/data/priorespa/PrioReSpa.csv")
