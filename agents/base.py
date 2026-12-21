@@ -85,8 +85,7 @@ class BaseAgent(ABC, Generic[Item, Output]):
         self._failure_records: list[FailureRecord] = []
         # Set by ClassificationAgent/PrioritizationAgent per batch call
         # (ADR-011); None here means "no memory" -- _run_batch stays fully
-        # parallel, unchanged for BaselineAgent/TwoCallBaselineAgent and for
-        # the streaming graph's process_item_node.
+        # parallel, unchanged for BaselineAgent.
         self._memory: EpisodicMemory | None = None
 
     @abstractmethod
@@ -176,8 +175,7 @@ class BaseAgent(ABC, Generic[Item, Output]):
         Shared by every agent's batch entry point (classify_batch,
         prioritize_batch, etc.). Two modes, selected by self._memory:
 
-        - self._memory is None (BaselineAgent/TwoCallBaselineAgent, or the
-          streaming graph's process_item_node): fully parallel via
+        - self._memory is None (BaselineAgent): fully parallel via
           ThreadPoolExecutor, as before ADR-011.
         - self._memory is set (ClassificationAgent/PrioritizationAgent,
           ADR-011): the first _WARMUP_SIZE items run sequentially so
