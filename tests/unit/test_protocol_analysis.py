@@ -57,7 +57,7 @@ class TestCorpusMetrics:
 
 
 class TestPriorityGoldMetrics:
-    def test_traz_f1_macro_e_kappa_nominal_e_marca_o_mapeamento_nao_verificado(self):
+    def test_traz_f1_macro_e_kappa_nominal_e_marca_o_mapeamento_verificado(self):
         M, S = MoSCoWPriority.MUST_HAVE, MoSCoWPriority.SHOULD_HAVE
         requirements = [
             Requirement(id=f"r{i}", text=f"Requisito {i}", metadata={"ground_truth_priority": gold})
@@ -78,7 +78,7 @@ class TestPriorityGoldMetrics:
         result = compute_priority_reference_metrics(predictions, requirements)
         assert result["f1_macro"] is not None
         assert result["kappa_nominal"] is not None
-        assert result["ordinal_mapping_verified"] is False
+        assert result["ordinal_mapping_verified"] is True
 
 
 class TestPairedPermutationTest:
