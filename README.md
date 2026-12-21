@@ -26,7 +26,6 @@ The strategies below are evaluated side-by-side. The dissertation's single exper
 |---|---|
 | `baseline` | Single LLM call — classification + prioritization in one JSON response |
 | `pipeline` | Two specialized agents via LangGraph `StateGraph` with typed state handoff |
-| `two_call` | Two sequential LLM calls using the same specialized prompts, but without typed state |
 | `pipeline_agentic` (P0, fixed) | Same two roles as `pipeline`, but each is an autonomous agent (ReAct loop): the model chooses its tools and when to finish, and the prioritizer learns about the classification only through a typed message (ADR-012, `docs/agency_conformance.md`). One-way handoff: the prioritizer has no way to ask back |
 | `pipeline_agentic_p2` (P2, peers) | P0 plus one round of dialogue: the prioritizer may ask the classifier to reconsider, the classifier agrees or refuses, and the prioritizer decides again (ADR-013) |
 | `pipeline_agentic_p3` (P3, mediated) | P0 plus a mediator (environment code, not an agent) that reads the finished backlog, sends typed requests with evidence (critical NFR with a low priority, Must inflation above 60%), and the prioritizer agrees or refuses each one (ADR-013) |
@@ -236,14 +235,6 @@ Every script below is run from the repository root, writes a JSON with a manifes
 dataset hash, library versions, parameters and `information_regime`) to
 `experiments/results/analysis/`, and can be re-run to reproduce the reported numbers.
 
-Historical analysis, no LLM calls (reads the archived full-dataset runs, `--generation historical`):
-
-```bash
-python -m experiments.analyze_error_signals        # which signals predict F/NF errors
-python -m experiments.analyze_coordination_power   # cross_check conflicts and Must share per run
-python -m experiments.analyze_verifier_oracle      # classical verifier (hybrid, exploratory)
-```
-
 Agency and coordination, on real runs of one language cell (`docs/agency_conformance.md`, ADR-013):
 
 ```bash
@@ -256,25 +247,12 @@ It reports C1/C2/C4 from the logs, C5 (does an observation change the next actio
 association test, and C7 (agents against the workflow on the same items, paired by id) with cost and
 coverage beside the quality figures. It refuses to mix language cells.
 
-Diagnostics that call the LLM (keep other Ollama work idle while they run):
-
-```bash
-python -m experiments.diagnose_classifier_variants   # pre-ADR-011 / current / no critique / no memory
-python -m experiments.diagnose_prioritizer_variants  # Must-Have inflation by component
-python -m experiments.diagnose_retry_determinism     # does a blind retry reproduce pass 1?
-```
-
 ### Result generations
 
-`experiments/results/` is for **new** runs (agents from ADR-011 onward). Everything produced before
-ADR-011 and the critique fix lives in `experiments/results/archive_pre_adr011_20260920/` (see its
-`ARCHIVE.md`). The scripts read it through `experiments/paths.py` and take
-`--generation historical|active`, so runs from different generations are never analysed together
-by accident. The statistics and grid scripts of the SBQS paper are not on this branch: they remain
-on `develop` and `artifact/sbqs-camera-ready`.
-
-`information_regime` is `zero_shot` for everything except `analyze_verifier_oracle`, which trains
-on labelled data and is stamped `hybrid_exploratory` so it is never mixed with zero-shot results.
+`experiments/results/` is for runs of the agents from ADR-011 onward. Older runs live in
+`experiments/results/archive_pre_adr011_20260920/` (see its `ARCHIVE.md`). The scripts of the earlier
+phases (diagnostics, historical analyses, the SBQS paper) were removed; they are reachable from the
+git tag `antes-da-limpeza` and the branch `artifact/sbqs-camera-ready`.
 
 ---
 
