@@ -6,6 +6,7 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
 from agents.agentic.runtime import AgentRuntime, EpisodeTask
+from config.settings import settings
 from domain.agent_actions import ActionKind, Belief, EpisodeOutcome, Goal
 from tests.helpers.scripted_llm import ScriptedChatModel, text_reply, tool_call, tool_calls
 
@@ -265,3 +266,56 @@ class TestConstruction:
 
         with pytest.raises(ValueError, match="pydantic args_schema"):
             AgentRuntime(ScriptedChatModel(script=[]), [tool], frozenset({"sem_esquema"}))
+
+
+class TestRetryMeasurement:
+    """O tempo de espera do retry não é tempo do modelo: fica à parte, em retry_overhead_ms."""
+
+    @pytest.fixture(autouse=True)
+    def _short_backoff(self, monkeypatch):
+        monkeypatch.setattr(settings, "retry_wait_min", 0.2)
+        monkeypatch.setattr(settings, "retry_wait_max", 0.2)
+
+    @staticmethod
+    def _flaky_runtime(script: list, fail_first: int) -> AgentRuntime:
+        llm = ScriptedChatModel(script=script, fail_first=fail_first)
+        return AgentRuntime(llm, _tools(), frozenset({"submit"}), max_steps=5)
+
+    def test_sem_falha_a_chamada_tem_uma_tentativa_e_nenhum_overhead(self):
+        runtime, _ = _runtime([_submit()])
+
+        first = runtime.run(_task()).episode.actions[0]
+
+        assert first.attempts == 1
+        assert first.retry_overhead_ms == 0.0
+
+    def test_a_espera_do_retry_nao_entra_na_latencia_do_modelo(self):
+        runtime = self._flaky_runtime([_submit()], fail_first=1)
+
+        first = runtime.run(_task()).episode.actions[0]
+
+        assert first.attempts == 2
+        assert first.latency_ms < 100
+        assert first.retry_overhead_ms >= 190
+
+    def test_tentativas_e_overhead_do_episodio_somam_as_chamadas(self):
+        runtime = self._flaky_runtime([tool_call("lookup", term="a"), _submit()], fail_first=1)
+
+        episode = runtime.run(_task()).episode
+
+        assert episode.llm_calls == 2
+        assert episode.model_attempts == 3
+        assert episode.retry_overhead_ms >= 190
+
+    def test_tokens_continuam_na_primeira_acao_depois_de_um_retry(self):
+        runtime = self._flaky_runtime([_submit()], fail_first=1)
+
+        episode = runtime.run(_task()).episode
+
+        assert (episode.input_tokens, episode.output_tokens) == (100, 10)
+
+    def test_esgotadas_as_tentativas_o_erro_do_modelo_sobe(self):
+        runtime = self._flaky_runtime([_submit()], fail_first=settings.max_retries)
+
+        with pytest.raises(RuntimeError, match="model unavailable"):
+            runtime.run(_task())

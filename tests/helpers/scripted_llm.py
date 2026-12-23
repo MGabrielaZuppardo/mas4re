@@ -45,7 +45,9 @@ def text_reply(content: str) -> AIMessage:
 
 class ScriptedChatModel(BaseChatModel):
     script: list[Any]
+    fail_first: int = 0
     _next: int = PrivateAttr(default=0)
+    _failures: int = PrivateAttr(default=0)
     _seen: list[list[BaseMessage]] = PrivateAttr(default_factory=list)
 
     @property
@@ -70,6 +72,9 @@ class ScriptedChatModel(BaseChatModel):
         run_manager: CallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> ChatResult:
+        if self._failures < self.fail_first:
+            self._failures += 1
+            raise RuntimeError("model unavailable")
         if self._next >= len(self.script):
             raise AssertionError("The model was called more times than the script has replies")
         entry = self.script[self._next]

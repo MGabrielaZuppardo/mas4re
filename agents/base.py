@@ -23,20 +23,26 @@ logger = logging.getLogger(__name__)
 Item = TypeVar("Item")
 Output = TypeVar("Output")
 
+
 # Shared retry policy for every agent's LLM call (_process_single): capped
 # exponential backoff (settings.retry_wait_*), re-raising after the
 # configured number of attempts so the batch loop's except-block records
 # the failure instead of retrying forever.
-llm_retry = retry(
-    retry=retry_if_exception_type(Exception),
-    wait=wait_exponential(
-        multiplier=settings.retry_wait_multiplier,
-        min=settings.retry_wait_min,
-        max=settings.retry_wait_max,
-    ),
-    stop=stop_after_attempt(settings.max_retries),
-    reraise=True,
-)
+def llm_retry_policy() -> dict[str, Any]:
+    """Keyword arguments of the shared retry policy, read from the settings when called."""
+    return {
+        "retry": retry_if_exception_type(Exception),
+        "wait": wait_exponential(
+            multiplier=settings.retry_wait_multiplier,
+            min=settings.retry_wait_min,
+            max=settings.retry_wait_max,
+        ),
+        "stop": stop_after_attempt(settings.max_retries),
+        "reraise": True,
+    }
+
+
+llm_retry = retry(**llm_retry_policy())
 
 # Stateless v1 detector chain (ADR-003 / SQ3), shared by every agent's
 # _run_batch call.

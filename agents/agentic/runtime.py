@@ -21,8 +21,9 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from langchain_core.messages.tool import ToolCall
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ValidationError
+from tenacity import Retrying
 
-from agents.base import llm_retry
+from agents.base import llm_retry_policy
 from domain.agent_actions import (
     ActionKind,
     ActionRecord,
@@ -52,6 +53,16 @@ class EpisodeTask:
     percept: str
     beliefs: list[Belief] = field(default_factory=list)
     phase: EpisodePhase = EpisodePhase.WORK
+
+
+@dataclass(frozen=True)
+class CallCost:
+    """What one model call cost: the time of the call that answered, how many tries it took, and
+    what the failed tries and the waits between them added on top."""
+
+    latency_ms: float
+    attempts: int
+    retry_overhead_ms: float
 
 
 @dataclass(frozen=True)
@@ -132,10 +143,10 @@ class AgentRuntime:
             HumanMessage(content=task.percept),
         ]
         for step_number in range(1, self._max_steps + 1):
-            response, latency_ms = self._decide(messages)
+            response, cost = self._decide(messages)
             messages.append(response)
             step = self._act(step_number, response)
-            self._attach_call_cost(step, response, latency_ms)
+            self._attach_call_cost(step, response, cost)
             episode.actions.extend(step.records)
             episode.beliefs.extend(step.beliefs)
             if step.submission is not None:
@@ -145,12 +156,24 @@ class AgentRuntime:
             messages.extend(step.feedback)
         return EpisodeResult(episode, None)
 
-    def _decide(self, messages: list[BaseMessage]) -> tuple[AIMessage, float]:
+    def _decide(self, messages: list[BaseMessage]) -> tuple[AIMessage, CallCost]:
         started = time.monotonic()
-        response = self._invoke(messages)
-        return response, round((time.monotonic() - started) * 1000, 2)
+        answering_ms = 0.0
+        attempts = 0
+        for attempt in Retrying(**llm_retry_policy()):
+            with attempt:
+                attempts += 1
+                attempt_started = time.monotonic()
+                response = self._invoke(messages)
+                answering_ms = (time.monotonic() - attempt_started) * 1000
+        total_ms = (time.monotonic() - started) * 1000
+        cost = CallCost(
+            latency_ms=round(answering_ms, 2),
+            attempts=attempts,
+            retry_overhead_ms=round(total_ms - answering_ms, 2) if attempts > 1 else 0.0,
+        )
+        return response, cost
 
-    @llm_retry
     def _invoke(self, messages: list[BaseMessage]) -> AIMessage:
         response = self._model.invoke(messages)
         if not isinstance(response, AIMessage):
@@ -158,12 +181,14 @@ class AgentRuntime:
         return response
 
     @staticmethod
-    def _attach_call_cost(step: _Step, response: AIMessage, latency_ms: float) -> None:
+    def _attach_call_cost(step: _Step, response: AIMessage, cost: CallCost) -> None:
         first = step.records[0]
         usage: Mapping[str, Any] = response.usage_metadata or {}
         first.input_tokens = usage.get("input_tokens", 0)
         first.output_tokens = usage.get("output_tokens", 0)
-        first.latency_ms = latency_ms
+        first.latency_ms = cost.latency_ms
+        first.attempts = cost.attempts
+        first.retry_overhead_ms = cost.retry_overhead_ms
         first.thought = _text_of(response)
 
     def _act(self, step_number: int, response: AIMessage) -> _Step:
