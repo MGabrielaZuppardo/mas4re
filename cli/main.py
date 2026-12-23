@@ -39,7 +39,6 @@ from experiments.strategy import (
     AGENTIC_STRATEGY_PROTOCOLS,
     AgenticPipelineStrategy,
     BaselineStrategy,
-    MediatedPipelineStrategy,
     PipelineStrategy,
 )
 from llm.preflight import preflight
@@ -52,7 +51,7 @@ app = typer.Typer(
 console = Console()
 
 
-_STRATEGIES = {"baseline", "pipeline", "pipeline_mediated", *AGENTIC_STRATEGY_PROTOCOLS}
+_STRATEGIES = {"baseline", "pipeline", *AGENTIC_STRATEGY_PROTOCOLS}
 
 _ARM_LOCKED_OPTIONS = (
     "strategy",
@@ -168,7 +167,7 @@ def run(
     ctx: typer.Context,
     strategy: str | None = typer.Option(
         None,
-        help="baseline | pipeline | pipeline_mediated | "
+        help="baseline | pipeline | "
         "pipeline_agentic (P0) | pipeline_agentic_p2 | pipeline_agentic_p3",
     ),
     arm: str | None = typer.Option(
@@ -241,20 +240,12 @@ def run(
         models = [model] if strategy == "baseline" else [model, pri_model]
         _check_models_work(models, needs_tools=strategy != "baseline")
     if strategy == "baseline":
-        strat: (
-            BaselineStrategy | PipelineStrategy | MediatedPipelineStrategy | AgenticPipelineStrategy
-        ) = BaselineStrategy(model=model, temperature=temperature, lang=lang_enum)
+        strat: BaselineStrategy | PipelineStrategy | AgenticPipelineStrategy = BaselineStrategy(
+            model=model, temperature=temperature, lang=lang_enum
+        )
         run_model = model
     elif strategy == "pipeline":
         strat = PipelineStrategy(
-            classifier_model=model,
-            prioritizer_model=pri_model,
-            temperature=temperature,
-            lang=lang_enum,
-        )
-        run_model = f"{model}+{pri_model}"
-    elif strategy == "pipeline_mediated":
-        strat = MediatedPipelineStrategy(
             classifier_model=model,
             prioritizer_model=pri_model,
             temperature=temperature,

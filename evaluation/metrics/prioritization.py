@@ -29,9 +29,10 @@ _ORDER = (
 )
 _ORDINALS = [priority.ordinal for priority in _ORDER]
 
-# Whether the reference codes 1..4 of the dataset were shown to mean Won't..Must (ADR-014). Until
-# they are, the weighted kappa is exploratory and the nominal kappa is the primary agreement.
-ORDINAL_MAPPING_VERIFIED = False
+# Whether the reference codes 1..4 of the dataset were shown to mean Won't..Must (ADR-014). Verified
+# in Table 3 of the PrioReSpa article (doi:10.1016/j.jss.2026.112858), so the weighted kappa is
+# primary.
+ORDINAL_MAPPING_VERIFIED = True
 
 
 def _finite(value: float) -> float | None:
