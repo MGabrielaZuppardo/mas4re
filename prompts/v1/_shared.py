@@ -8,6 +8,7 @@ from prompts.localization import localized
 _PROMISE_CATEGORIES_PT: list[tuple[str, str]] = [
     ("A", "Availability — disponibilidade do sistema"),
     ("FT", "Fault Tolerance — tolerância a falhas"),
+    ("L", "Legal — conformidade com leis, regulamentos, normas ou licenças"),
     ("LF", "Look and Feel — aparência e estética"),
     ("MN", "Maintainability — manutenibilidade"),
     ("O", "Operational — requisitos operacionais"),
@@ -21,6 +22,7 @@ _PROMISE_CATEGORIES_PT: list[tuple[str, str]] = [
 _PROMISE_CATEGORIES_EN: list[tuple[str, str]] = [
     ("A", "Availability"),
     ("FT", "Fault Tolerance"),
+    ("L", "Legal — compliance with laws, regulations, standards or licences"),
     ("LF", "Look and Feel"),
     ("MN", "Maintainability"),
     ("O", "Operational"),
@@ -34,6 +36,7 @@ _PROMISE_CATEGORIES_EN: list[tuple[str, str]] = [
 _PROMISE_CATEGORIES_ES: list[tuple[str, str]] = [
     ("A", "Availability — disponibilidad del sistema"),
     ("FT", "Fault Tolerance — tolerancia a fallos"),
+    ("L", "Legal — cumplimiento de leyes, reglamentos, normas o licencias"),
     ("LF", "Look and Feel — apariencia y estética"),
     ("MN", "Maintainability — mantenibilidad"),
     ("O", "Operational — requisitos operativos"),

@@ -21,7 +21,7 @@ OUT_PT = Path("datasets/data/promise_nfr/promise_nfr_pt.csv")
 CATEGORY_MAP = {
     "F": "F",  # Functional
     "A": "A",  # Availability
-    "L": "LF",  # Legal → agrupado em Look & Feel
+    "L": "L",  # Legal, classe própria: nunca se funde em Look & Feel
     "LF": "LF",  # Look and Feel
     "MN": "MN",  # Maintainability
     "O": "O",  # Operational

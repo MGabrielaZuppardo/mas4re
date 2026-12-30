@@ -46,6 +46,7 @@ class NFRCategory(StrEnum):
 
     AVAILABILITY = "A"
     FAULT_TOLERANCE = "FT"
+    LEGAL = "L"
     LOOK_AND_FEEL = "LF"
     MAINTAINABILITY = "MN"
     OPERATIONAL = "O"
@@ -59,6 +60,35 @@ class NFRCategory(StrEnum):
     @classmethod
     def nfr_only(cls) -> list["NFRCategory"]:
         return [c for c in cls if c != cls.FUNCTIONAL]
+
+
+class NFRGroup(StrEnum):
+    """ISO/IEC 25010 groups in which NFR quality is compared (GQM, "Grupos de NFR")."""
+
+    USABILITY = "usability"
+    SECURITY = "security"
+    PERFORMANCE = "performance"
+    RELIABILITY = "reliability"
+    PORTABILITY = "portability"
+    MAINTAINABILITY = "maintainability"
+
+    @classmethod
+    def of(cls, category: str | None) -> "NFRGroup | None":
+        """The group of a category code; None for L, O and SC, which have no equivalent and are
+        reported apart, and for anything that is not an NFR category."""
+        return _GROUP_OF_CATEGORY.get(category or "")
+
+
+_GROUP_OF_CATEGORY: dict[str, NFRGroup] = {
+    NFRCategory.USABILITY: NFRGroup.USABILITY,
+    NFRCategory.LOOK_AND_FEEL: NFRGroup.USABILITY,
+    NFRCategory.SECURITY: NFRGroup.SECURITY,
+    NFRCategory.PERFORMANCE: NFRGroup.PERFORMANCE,
+    NFRCategory.AVAILABILITY: NFRGroup.RELIABILITY,
+    NFRCategory.FAULT_TOLERANCE: NFRGroup.RELIABILITY,
+    NFRCategory.PORTABILITY: NFRGroup.PORTABILITY,
+    NFRCategory.MAINTAINABILITY: NFRGroup.MAINTAINABILITY,
+}
 
 
 class MoSCoWPriority(StrEnum):

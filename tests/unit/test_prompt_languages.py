@@ -7,7 +7,7 @@ from types import ModuleType
 
 import pytest
 
-from domain.enums import Lang
+from domain.enums import Lang, NFRCategory
 from prompts import localization
 from prompts.v1 import _shared, baseline, classification, prioritization
 from prompts.v2 import (
@@ -145,11 +145,14 @@ def test_o_texto_do_requisito_chega_ao_prompt_nos_tres_idiomas(rendered):
             assert _TEXT in rendered[lang][name]
 
 
-def test_taxonomia_padrao_em_espanhol_tem_as_mesmas_dez_categorias():
-    es = _shared.default_nfr_categories(Lang.ES)
-    pt = _shared.default_nfr_categories(Lang.PT)
+def test_taxonomia_padrao_tem_as_onze_classes_de_nfr_nos_tres_idiomas():
+    expected = {category.value for category in NFRCategory.nfr_only()}
+    assert len(expected) == 11 and "L" in expected
+    for lang in Lang:
+        codes = [code for code, _ in _shared.default_nfr_categories(lang)]
+        assert set(codes) == expected and len(codes) == 11
 
-    assert [code for code, _ in es] == [code for code, _ in pt]
+    es = _shared.default_nfr_categories(Lang.ES)
     assert dict(es)["PE"] == "Performance — rendimiento"
 
 
