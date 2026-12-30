@@ -54,10 +54,19 @@ class TestClassificationAgentUnit:
         assert output.nfr_category == NFRCategory.SECURITY
         assert output.confidence == 0.88
 
-    def test_parse_json_invalido_retorna_fallback(self, agent):
-        output = agent._parse_response("resposta inválida", "req-03")
-        assert output.requirement_type == RequirementType.FUNCTIONAL
-        assert output.confidence == 0.0
+    def test_parse_json_invalido_propaga_sem_inventar_rotulo(self, agent):
+        with pytest.raises(ValueError):
+            agent._parse_response("resposta inválida", "req-03")
+
+    def test_json_invalido_tem_dois_retries_e_o_item_sai_como_falha(self, agent):
+        """One attempt plus at most two retries; then the item is missing, not labelled F."""
+        agent._llm_with_tools.invoke = MagicMock(return_value=_primary_response("sem json"))
+        with patch.object(ClassificationAgent._process_single.retry, "sleep"):
+            classified = agent.classify_batch([Requirement(id="req-01", text="texto")])
+
+        assert classified == []
+        assert agent._llm_with_tools.invoke.call_count == 3
+        assert FailureMode.SCHEMA_INVALID in {r.mode for r in agent._failure_records}
 
     def test_parse_com_markdown(self, agent):
         content = (
@@ -137,7 +146,7 @@ class TestClassificationAgentUnit:
 
     def test_process_single_confidence_invalida_propaga_validation_error(self, agent):
         """Structured-but-invalid output (confidence out of [0,1]) must NOT be
-        silently swallowed into the safe fallback like a JSON decode failure —
+        silently swallowed: like a JSON decode failure,
         it should propagate as a ValidationError so @llm_retry re-queries the
         LLM and, on exhaustion, DetectorChain sees parsed_ok=False."""
         req = Requirement(id="req-01", text="texto")

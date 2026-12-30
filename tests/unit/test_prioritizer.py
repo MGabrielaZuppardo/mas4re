@@ -83,10 +83,9 @@ class TestPrioritizationAgentUnit:
         output = agent._parse_response(content, "req-04")
         assert output.priority == MoSCoWPriority.WONT_HAVE
 
-    def test_parse_json_invalido_retorna_fallback(self, agent):
-        output = agent._parse_response("resposta malformada", "req-05")
-        assert output.priority == MoSCoWPriority.COULD_HAVE
-        assert output.priority_score == 0.5
+    def test_parse_json_invalido_propaga_sem_inventar_rotulo(self, agent):
+        with pytest.raises(ValueError):
+            agent._parse_response("resposta inválida", "req-05")
 
     def test_parse_com_markdown(self, agent):
         content = (

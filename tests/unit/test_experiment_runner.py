@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from datasets.integrity import DatasetHashError
 from domain.enums import InformationRegime, MoSCoWPriority, RequirementType
 from domain.models import (
     ClassificationOutput,
@@ -434,3 +435,66 @@ def test_duas_execucoes_no_mesmo_segundo_com_a_mesma_configuracao_falham(
 
         with pytest.raises(FileExistsError):
             runner.execute(FakeStrategy(), _dated_config())
+
+
+class TestFinalFailuresInTheRun:
+    class HalfFailedStrategy(OrchestrationStrategy):
+        """r0 is delivered in full, r1 only classified, r2 not processed at all."""
+
+        @property
+        def name(self) -> str:
+            return "half"
+
+        def execute(self, requirements: list[Requirement], trace_writer=None) -> PipelineState:
+            state = PipelineState(raw_requirements=requirements)
+            state.classified_requirements = [
+                ClassifiedRequirement(
+                    **r.model_dump(),
+                    requirement_type=RequirementType.NON_FUNCTIONAL,
+                    nfr_category="SE",
+                )
+                for r in requirements[:2]
+            ]
+            state.prioritized_requirements = [
+                PrioritizedRequirement(
+                    **state.classified_requirements[0].model_dump(),
+                    priority=MoSCoWPriority.MUST_HAVE,
+                )
+            ]
+            return state
+
+    def test_falha_so_na_prioridade_nao_anula_a_classificacao(self, tmp_path: Path) -> None:
+        requirements = [
+            Requirement(
+                id=f"r{i}",
+                text="The system shall encrypt data.",
+                metadata={"label_type": "NF", "label_category": "SE"},
+            )
+            for i in range(3)
+        ]
+        with _patch_adapter(requirements):
+            runner = ExperimentRunner(out_dir=str(tmp_path), trace_dir=str(tmp_path / "traces"))
+            result = runner.execute(
+                self.HalfFailedStrategy(),
+                RunConfig("half", "fake/model", "x.csv", dataset_name="promise_plus", lang="en"),
+            )
+
+        figures = result.metrics["classification"]
+        assert (figures["n_evaluated"], figures["n_failed"]) == (3, 1)
+        assert figures["accuracy"] == round(2 / 3, 4)
+        assert result.metrics["nfr_group"]["n_failed"] == 1
+        assert result.manifest["dataset_declared_hash"].startswith("sha256:c56cfeb6")
+
+    def test_arquivo_diferente_do_declarado_para_antes_da_estrategia(self, tmp_path: Path) -> None:
+        other = tmp_path / "outro.csv"
+        other.write_text("id\n1\n", encoding="utf-8")
+        strategy = MagicMock()
+        runner = ExperimentRunner(out_dir=str(tmp_path / "r"), trace_dir=str(tmp_path / "t"))
+
+        with pytest.raises(DatasetHashError):
+            runner.execute(
+                strategy, RunConfig("x", "fake/model", str(other), dataset_name="promise_plus")
+            )
+
+        strategy.execute.assert_not_called()
+        assert list((tmp_path / "r").iterdir()) == []

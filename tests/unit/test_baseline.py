@@ -73,12 +73,9 @@ class TestBaselineAgentParsing:
         output = agent._parse_response(content, "req-03")
         assert output.nfr_category == "desempenho"
 
-    def test_parse_json_invalido_retorna_fallback(self, agent):
-        output = agent._parse_response("resposta inválida", "req-04")
-        assert output.requirement_type == RequirementType.FUNCTIONAL
-        assert output.confidence == 0.0
-        assert output.priority == MoSCoWPriority.COULD_HAVE
-        assert "Parse falhou" in output.classification_justification
+    def test_parse_json_invalido_propaga_sem_inventar_rotulo(self, agent):
+        with pytest.raises(ValueError):
+            agent._parse_response("resposta inválida", "req-04")
 
     def test_parse_json_com_markdown(self, agent):
         content = (
@@ -98,7 +95,7 @@ class TestBaselineAgentProcessSingle:
         self, agent, sample_requirement
     ):
         """Structured-but-invalid output (confidence out of [0,1]) must NOT be
-        silently swallowed into the safe fallback like a JSON decode failure —
+        silently swallowed: like a JSON decode failure,
         it should propagate as a ValidationError so @llm_retry re-queries the
         LLM and, on exhaustion, DetectorChain sees parsed_ok=False."""
         agent._llm.invoke = MagicMock(

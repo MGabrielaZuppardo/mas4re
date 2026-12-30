@@ -189,12 +189,11 @@ class PrioritizationAgent(BaseAgent[ClassifiedRequirement, PrioritizedRequiremen
         return PrioritizedRequirement.from_classified(requirement, output)
 
     def _parse_response(self, content: str, req_id: str) -> PrioritizationOutput:
-        """Parse do JSON retornado pelo LLM com fallback seguro.
+        """Parse do JSON retornado pelo LLM.
 
-        Same two-stage split as ClassificationAgent._parse_response — JSON
-        decode failure keeps the safe fallback (no retry); an invalid enum
-        or Pydantic constraint violation propagates so @llm_retry re-queries
-        the LLM and, on exhaustion, DetectorChain sees parsed_ok=False.
+        Any invalid answer propagates, as in ClassificationAgent._parse_response, so @llm_retry
+        re-queries the LLM and, on exhaustion, DetectorChain sees parsed_ok=False: no priority is
+        invented.
         """
         try:
             data = json.loads(extract_first_json(content))
@@ -205,13 +204,7 @@ class PrioritizationAgent(BaseAgent[ClassifiedRequirement, PrioritizedRequiremen
                 e,
                 content[:200],
             )
-            return PrioritizationOutput(
-                requirement_id=req_id,
-                priority=MoSCoWPriority.COULD_HAVE,
-                priority_score=0.5,
-                priority_rank=1,
-                justification=f"Parse falhou (JSON): {e}",
-            )
+            raise
 
         priority = MoSCoWPriority(data["priority"])
         return PrioritizationOutput(

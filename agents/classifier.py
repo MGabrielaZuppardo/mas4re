@@ -230,14 +230,14 @@ class ClassificationAgent(BaseAgent[Requirement, ClassifiedRequirement]):
         return ClassifiedRequirement.from_requirement(requirement, output)
 
     def _parse_response(self, content: str, req_id: str) -> ClassificationOutput:
-        # Two distinct failure modes, deliberately handled differently:
-        #   1. JSON decode failure (no structure at all) -> safe fallback,
-        #      no retry, item stays in the batch (as before).
+        # Two distinct failure modes, handled the same way (only the first is logged here):
+        #   1. JSON decode failure (no structure at all).
         #   2. Enum coercion / Pydantic constraint violation (structured but
-        #      invalid, e.g. confidence=1.4) -> left to propagate so
-        #      @llm_retry re-queries the LLM, and if it still fails after
-        #      retries the item is dropped and DetectorChain sees
-        #      parsed_ok=False -> SCHEMA_INVALID (see agents/base.py).
+        #      invalid, e.g. confidence=1.4).
+        # Both propagate: @llm_retry asks the LLM again and, if it still fails,
+        # the item is dropped and DetectorChain sees parsed_ok=False ->
+        # SCHEMA_INVALID (see agents/base.py). No label is ever invented; the
+        # metrics count the missing answer as an error.
         try:
             data = json.loads(extract_first_json(content))
         except Exception as e:
@@ -247,12 +247,7 @@ class ClassificationAgent(BaseAgent[Requirement, ClassifiedRequirement]):
                 e,
                 content[:200],
             )
-            return ClassificationOutput(
-                requirement_id=req_id,
-                requirement_type=RequirementType.FUNCTIONAL,
-                confidence=0.0,
-                justification=f"Parse falhou (JSON): {e}",
-            )
+            raise
 
         req_type = RequirementType(data["requirement_type"])
         return ClassificationOutput(

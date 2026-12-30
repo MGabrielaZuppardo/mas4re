@@ -102,9 +102,8 @@ class BaselineAgent(BaseAgent[Requirement, PrioritizedRequirement]):
         return PrioritizedRequirement.from_baseline(requirement, output)
 
     def _parse_response(self, content: str, req_id: str) -> BaselineOutput:
-        # Same two-stage split as ClassificationAgent._parse_response — see
-        # comment there for the rationale (JSON decode -> safe fallback,
-        # schema/constraint violation -> propagate for @llm_retry + SCHEMA_INVALID).
+        # Any invalid answer propagates for @llm_retry + SCHEMA_INVALID, as in
+        # ClassificationAgent._parse_response: no label is invented.
         try:
             data = json.loads(extract_first_json(content))
         except Exception as e:
@@ -114,17 +113,7 @@ class BaselineAgent(BaseAgent[Requirement, PrioritizedRequirement]):
                 e,
                 content[:200],
             )
-            return BaselineOutput(
-                requirement_id=req_id,
-                requirement_type=RequirementType.FUNCTIONAL,
-                nfr_category=None,
-                confidence=0.0,
-                classification_justification=f"Parse falhou (JSON): {e}",
-                priority=MoSCoWPriority.COULD_HAVE,
-                priority_score=0.5,
-                priority_rank=1,
-                priority_justification=f"Parse falhou (JSON): {e}",
-            )
+            raise
 
         req_type = RequirementType(data["requirement_type"])
         priority = MoSCoWPriority(data["priority"])

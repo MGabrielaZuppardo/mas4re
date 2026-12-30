@@ -9,9 +9,9 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-from datasets.registry import PROMISE, build_adapter, default_data_lang
+from datasets.registry import PROMISE, build_adapter, declared_hash, default_data_lang
 from domain.agent_actions import AgentEpisode
 from domain.enums import CoordinationProtocol, InformationRegime, Lang
 from domain.models import ClassifiedRequirement, PipelineState
@@ -35,6 +35,7 @@ from evaluation.decisions import DECISIONS_FILENAME, build_decisions, write_deci
 from evaluation.interaction_failures import summarize_interaction_failures
 from evaluation.metrics.classification import (
     compute_classification_metrics,
+    compute_group_metrics,
     compute_subcategory_metrics,
 )
 from evaluation.metrics.prioritization import (
@@ -185,6 +186,7 @@ class ExperimentRunner:
         protocol: str | None = None,
         architecture: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        declared = declared_hash(config.dataset_name, Lang(config.data_lang))
         manifest = {
             "run_id": run_id,
             "git_commit": _git_commit(),
@@ -207,6 +209,9 @@ class ExperimentRunner:
             "dataset": config.dataset_path,
             "dataset_n": n_loaded,
             "dataset_md5": _file_md5(Path(config.dataset_path)),
+            "dataset_declared_hash": f"{declared.algorithm}:{declared.digest}"
+            if declared
+            else None,
             "langgraph_version": _langgraph_version(),
             "elapsed_seconds": round(elapsed, 3),
             "trace_path": str(trace_path),
@@ -241,15 +246,22 @@ class ExperimentRunner:
 
     def _compute_metrics(self, state: PipelineState) -> dict[str, Any]:
         ground_truth = state.raw_requirements
-        classified = cast(
-            "list[ClassifiedRequirement]",
-            state.prioritized_requirements or state.classified_requirements,
-        )
+        # Each task has its own failures: a classification already delivered still counts when only
+        # the prioritization of that requirement failed. The prioritized version wins because it
+        # carries the type and category after any revision.
+        delivered: dict[str, ClassifiedRequirement] = {
+            r.id: r for r in (*state.classified_requirements, *state.prioritized_requirements)
+        }
+        classified = list(delivered.values())
 
         metrics: dict[str, Any] = {}
-        if classified:
-            metrics["classification"] = compute_classification_metrics(classified, ground_truth)
-            metrics["subcategory"] = compute_subcategory_metrics(classified, ground_truth)
+        for name, compute in (
+            ("classification", compute_classification_metrics),
+            ("subcategory", compute_subcategory_metrics),
+            ("nfr_group", compute_group_metrics),
+        ):
+            if figures := compute(classified, ground_truth):
+                metrics[name] = figures
         if state.prioritized_requirements:
             metrics["moscow_distribution"] = compute_moscow_distribution(
                 state.prioritized_requirements
