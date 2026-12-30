@@ -173,8 +173,8 @@ class TestInvalidFiles:
 
 
 class TestRegistry:
-    def test_conhece_os_dois_datasets(self):
-        assert DATASET_NAMES == ("promise", "priorespa")
+    def test_conhece_os_datasets(self):
+        assert DATASET_NAMES == ("promise", "promise_plus", "priorespa")
 
     def test_idioma_e_caminho_padrao(self):
         assert default_data_lang("promise") is Lang.PT
