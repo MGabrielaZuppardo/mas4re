@@ -175,3 +175,6 @@ $RECYCLE.BIN/
 
 # PrioReSpa (licence unconfirmed; fetch from Zenodo 10.5281/zenodo.15552978)
 datasets/data/priorespa/*.csv
+
+# Notas de leitura da dissertação, só locais
+docs/literatura/
